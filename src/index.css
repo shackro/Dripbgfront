@@ -1,0 +1,410 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+}
+
+body {
+  @apply antialiased;
+}
+
+:root {
+  --brand-primary: 236 72 153;
+  --brand-secondary: 219 39 119;
+  --accent-50: 253 242 248;
+  --accent-100: 252 231 243;
+  --accent-200: 251 207 232;
+  --accent-300: 249 168 212;
+  --accent-400: 244 114 182;
+  --accent-500: 236 72 153;
+  --accent-600: 219 39 119;
+  --accent-700: 190 24 93;
+  --accent-800: 157 23 77;
+  --accent-900: 131 24 67;
+  --accent-950: 80 7 36;
+}
+
+.dark {
+  --brand-primary: 250 204 21;
+  --brand-secondary: 234 179 8;
+  --accent-50: 255 251 235;
+  --accent-100: 254 243 199;
+  --accent-200: 253 230 138;
+  --accent-300: 252 211 77;
+  --accent-400: 251 191 36;
+  --accent-500: 245 158 11;
+  --accent-600: 217 119 6;
+  --accent-700: 180 83 9;
+  --accent-800: 146 64 14;
+  --accent-900: 120 53 15;
+  --accent-950: 69 26 3;
+}
+
+.drip-brand-logo {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fbbf24;
+  line-height: 1;
+  user-select: none;
+}
+
+.drip-brand-logo__word,
+.drip-brand-logo__subtitle {
+  display: block;
+  white-space: nowrap;
+}
+
+.drip-brand-logo__word {
+  position: relative;
+  z-index: 30;
+}
+
+.drip-brand-logo--navbar .drip-brand-logo__word,
+.drip-brand-logo--hero .drip-brand-logo__word {
+  font-family: "Bowlby One SC", sans-serif;
+  letter-spacing: -0.06em;
+  line-height: 0.9;
+  background: linear-gradient(180deg, #fef08a 0%, #fbbf24 56%, #f59e0b 100%);
+  background-clip: text;
+  filter: drop-shadow(0 2px 0 #b45309) drop-shadow(0 5px 12px rgb(245 158 11 / 30%));
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0.8px #f59e0b;
+}
+
+.drip-brand-logo__subtitle {
+  position: relative;
+  z-index: 1;
+  padding: 0 5px 5px;
+  color: #ec4899;
+  font-weight: 900;
+  text-shadow: 0 0 12px rgb(236 72 153 / 60%);
+}
+
+.drip-brand-logo--navbar .drip-brand-logo__subtitle,
+.drip-brand-logo--hero .drip-brand-logo__subtitle {
+  padding: 0 5px 5px;
+  color: #ec4899;
+  font-weight: 900;
+  text-shadow: 0 0 12px rgb(236 72 153 / 60%);
+}
+
+.drip-brand-logo--navbar .drip-brand-logo__subtitle {
+  margin-top: -7px;
+}
+
+.drip-brand-logo--hero .drip-brand-logo__subtitle {
+  margin-top: 2px;
+}
+
+.drip-brand-logo__subtitle::after {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  left: 3px;
+  height: 2px;
+  content: "";
+  border-radius: 999px;
+  background: #ec4899;
+  box-shadow: 0 0 9px rgb(236 72 153 / 75%);
+}
+
+.drip-brand-logo--navbar .drip-brand-logo__subtitle::after,
+.drip-brand-logo--hero .drip-brand-logo__subtitle::after {
+  background: #ec4899;
+  box-shadow: 0 0 9px rgb(236 72 153 / 75%);
+}
+
+.drip-brand-logo__graphic {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.drip-brand-logo__word-anchor {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.drip-brand-logo__word-stage--hero {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+
+.drip-brand-logo--footer .drip-brand-logo__word-stage--hero {
+  padding-bottom: 1.45em;
+}
+
+.drip-brand-logo__graphic--hero {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% - 0.12em);
+  left: 0;
+  height: auto;
+  margin-top: 0;
+  overflow: visible;
+}
+
+.drip-brand-logo__subtitle--hero {
+  z-index: 30;
+}
+
+.drip-brand-logo__stream {
+  opacity: 1;
+}
+
+.drip-brand-logo__bead,
+.drip-brand-logo__shine {
+  opacity: 0;
+}
+
+@supports (d: path("M 0 0 L 1 1")) {
+  .drip-brand-logo__stream {
+    animation: drip-cheese-pull 8.4s ease-in-out infinite both;
+  }
+
+  .drip-brand-logo__bead {
+    transform-box: fill-box;
+    transform-origin: center top;
+    animation: drip-bead-release 8.4s ease-in infinite both;
+  }
+
+  .drip-brand-logo__shine {
+    animation: drip-cheese-shine 8.4s ease-in-out infinite both;
+  }
+}
+
+@keyframes drip-cheese-pull {
+  0%, 32%, 100% {
+    d: path("M -8 4 C -7 8 -6 11 -5 13 C -4 15 -2 15 -1 15 C -1 16 -1 16 0 16 C 1 16 1 15 1 15 C 3 15 5 12 6 10 C 7 8 8 6 8 4 C 3 6 -3 6 -8 4 Z");
+    opacity: 1;
+  }
+  44% {
+    d: path("M -8 4 C -7 10 -6 15 -4 18 C -2 21 -1 22 -1 24 C -1 30 -2 39 -2 45 C -1 52 4 54 7 50 C 10 45 6 31 5 18 C 4 13 7 8 8 4 C 3 6 -3 6 -8 4 Z");
+    opacity: 1;
+  }
+  60% {
+    d: path("M -8 4 C -7 11 -5 16 -2 18 C 0 20 0 20 0 23 C 0 37 -1 57 -1 69 C 0 76 4 78 7 74 C 10 68 5 43 4 18 C 3 12 7 8 8 4 C 3 6 -3 6 -8 4 Z");
+    opacity: 1;
+  }
+  72%, 78% {
+    d: path("M -8 4 C -7 8 -6 11 -5 13 C -4 15 -2 15 -1 15 C -1 19 -1 52 -1 82 C 0 90 4 92 7 87 C 10 80 5 44 4 18 C 3 12 7 8 8 4 C 3 6 -3 6 -8 4 Z");
+    opacity: 1;
+  }
+  84% {
+    d: path("M -8 4 C -7 8 -6 11 -5 13 C -4 15 -2 15 -1 15 C -1 19 -1 57 -1 90 C 0 96 4 98 7 93 C 10 86 5 47 4 18 C 3 12 7 8 8 4 C 3 6 -3 6 -8 4 Z");
+    opacity: 0.8;
+  }
+  90% {
+    d: path("M -8 4 C -7 8 -6 11 -5 13 C -4 15 -2 15 -1 15 C -1 17 -1 35 -1 50 C 0 56 4 57 7 53 C 10 48 5 29 4 18 C 3 12 7 8 8 4 C 3 6 -3 6 -8 4 Z");
+    opacity: 0;
+  }
+}
+
+@keyframes drip-bead-release {
+  0%, 82%, 100% { opacity: 0; transform: translateY(0); }
+  85% { opacity: 1; transform: translateY(0); }
+  92% { opacity: 0.7; transform: translateY(5px); }
+  96% { opacity: 0; transform: translateY(8px); }
+}
+
+@keyframes drip-cheese-shine {
+  0%, 37%, 86%, 100% { opacity: 0; }
+  46%, 76% { opacity: 0.78; }
+  82% { opacity: 0; }
+}
+
+.navbar-cheese-stream {
+  opacity: 1;
+}
+
+.navbar-cheese-drop {
+  opacity: 0;
+}
+
+.navbar-cheese-pool {
+  opacity: 0.85;
+}
+
+@supports (d: path("M 0 0 L 1 1")) {
+  .navbar-cheese-pool {
+    animation: navbar-cheese-fill 12s ease-in-out infinite both;
+  }
+
+  .navbar-cheese-stream {
+    animation: navbar-cheese-drape 12s ease-in-out infinite both;
+    animation-delay: 0.3s;
+  }
+
+  .navbar-cheese-drop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: navbar-cheese-drop-fall 12s ease-in infinite both;
+  }
+
+  .navbar-cheese-drop-body {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: navbar-cheese-drop-squash 12s ease-in-out infinite both;
+  }
+
+  .navbar-cheese-impact {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: navbar-cheese-impact 12s ease-out infinite both;
+  }
+}
+
+.navbar-cheese-drop--second {
+  animation-delay: 4.2s;
+}
+
+.navbar-cheese-drop--second .navbar-cheese-drop-body {
+  animation-delay: 4.2s;
+}
+
+.navbar-cheese-drop--second .navbar-cheese-impact {
+  animation-delay: 4.2s;
+}
+
+.navbar-burger-steam {
+  opacity: 0.28;
+  animation: navbar-burger-steam 3.8s ease-in-out infinite;
+}
+
+.navbar-burger-steam path:last-child {
+  animation-delay: 1.1s;
+}
+
+@keyframes navbar-cheese-fill {
+  0%, 18%, 100% {
+    d: path("M 12 40 C 22 38 42 39 52 41 L 51 44 C 40 45 22 44 13 43 Z");
+    opacity: 0.82;
+  }
+  32%, 76% {
+    d: path("M 10 39 C 21 35 43 36 54 40 L 53 45 C 41 47 20 46 11 43 Z");
+    opacity: 1;
+  }
+  90% {
+    d: path("M 12 40 C 22 38 42 39 52 41 L 51 44 C 40 45 22 44 13 43 Z");
+    opacity: 0.82;
+  }
+}
+
+@keyframes navbar-cheese-drape {
+  0%, 24%, 100% {
+    d: path("M -42 2 C -26 0 -12 1 0 2 C 14 0 28 1 42 3 L 41 8 C 34 10 29 7 24 8 C 19 9 18 17 10 19 C 4 21 -3 20 -8 16 C -14 11 -18 10 -24 13 C -32 16 -38 12 -42 8 Z");
+    opacity: 1;
+  }
+  38% {
+    d: path("M -42 2 C -26 0 -12 1 0 2 C 14 0 28 1 42 3 L 41 8 C 33 11 27 7 20 9 C 13 12 16 22 8 26 C 1 30 -5 26 -9 20 C -14 14 -19 13 -25 17 C -32 21 -38 16 -42 10 Z");
+    opacity: 1;
+  }
+  58%, 70% {
+    d: path("M -42 2 C -24 -1 -11 1 0 2 C 16 0 30 1 44 4 L 43 9 C 35 12 29 8 22 10 C 15 13 18 27 9 32 C 2 36 -7 31 -11 24 C -16 17 -21 15 -27 19 C -34 23 -40 17 -44 11 Z");
+    opacity: 1;
+  }
+  82% {
+    d: path("M -42 2 C -26 0 -12 1 0 2 C 14 0 28 1 42 3 L 41 8 C 33 11 27 7 20 9 C 13 12 16 22 8 26 C 1 30 -5 26 -9 20 C -14 14 -19 13 -25 17 C -32 21 -38 16 -42 10 Z");
+    opacity: 1;
+  }
+  92% {
+    d: path("M -42 2 C -26 0 -12 1 0 2 C 14 0 28 1 42 3 L 41 8 C 34 10 29 7 24 8 C 19 9 18 17 10 19 C 4 21 -3 20 -8 16 C -14 11 -18 10 -24 13 C -32 16 -38 12 -42 8 Z");
+    opacity: 1;
+  }
+}
+
+@keyframes navbar-cheese-drop-fall {
+  0%, 28%, 100% { opacity: 0; transform: translateY(0) scale(0.7); }
+  33% { opacity: 1; transform: translateY(0) scale(1); }
+  48% { opacity: 1; transform: translateY(22px) scale(0.9); }
+  54% { opacity: 0; transform: translateY(28px) scale(0.7); }
+  55%, 99% { opacity: 0; transform: translateY(0) scale(0.7); }
+}
+
+@keyframes navbar-cheese-drop-squash {
+  0%, 28%, 100% { opacity: 0; transform: scale(0.7, 0.7); }
+  33% { opacity: 1; transform: scale(0.85, 1.15); }
+  46% { opacity: 1; transform: scale(0.72, 1.35); }
+  50% { opacity: 0.95; transform: scale(1.65, 0.6); }
+  54% { opacity: 0; transform: scale(1.9, 0.35); }
+  55%, 99% { opacity: 0; transform: scale(0.7, 0.7); }
+}
+
+@keyframes navbar-cheese-impact {
+  0%, 45%, 100% { opacity: 0; transform: scale(0.6, 0.8); }
+  50% { opacity: 0.85; transform: scale(1.7, 1); }
+  56% { opacity: 0; transform: scale(2.2, 0.6); }
+}
+
+@keyframes navbar-burger-steam {
+  0%, 100% { opacity: 0.08; transform: translateY(2px); }
+  45% { opacity: 0.38; transform: translateY(-1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .drip-brand-logo__stream,
+  .drip-brand-logo__bead {
+    animation: none;
+  }
+
+  .drip-brand-logo__stream {
+    opacity: 1;
+  }
+
+  .navbar-cheese-stream {
+    animation: none;
+    opacity: 1;
+  }
+
+  .navbar-cheese-pool {
+    animation: none;
+    opacity: 0.9;
+  }
+
+  .navbar-cheese-drop {
+    animation: none;
+    opacity: 0.9;
+    transform: translateY(10px);
+  }
+
+  .navbar-cheese-drop-body {
+    animation: none;
+    opacity: 0.9;
+    transform: scale(1.4, 0.75);
+  }
+
+  .navbar-cheese-impact {
+    animation: none;
+    opacity: 0;
+  }
+
+  .navbar-burger-steam,
+  .navbar-burger-steam path:last-child {
+    animation: none;
+    opacity: 0.2;
+  }
+
+  .drip-brand-logo__shine,
+  .drip-brand-logo__bead {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: drip-burgers-menu-api
+    runtime: python
+    plan: starter
+    region: singapore
+    branch: main
+    rootDir: services/menu-api
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: STRAPI_URL
+        sync: false
+      - key: STRAPI_API_TOKEN
+        sync: false
+      - key: MENU_RESTAURANT_ID
+        sync: false
+      - key: MENU_API_CORS_ORIGINS
+        sync: false
+      - key: STRAPI_TIMEOUT_SECONDS
+        value: "12"
+      - key: OPERATIONS_DB_PATH
+        value: ./data/operations.sqlite3
+      - key: OPERATIONS_JWT_SECRET
+        sync: false
+      - key: STAFF_ADMIN_EMAIL
+        sync: false
+      - key: STAFF_ADMIN_PASSWORD
+        sync: false

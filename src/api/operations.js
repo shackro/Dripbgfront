@@ -1,4 +1,10 @@
-const operationsApiUrl = import.meta.env.VITE_OPERATIONS_API_URL?.trim().replace(/\/+$/, '');
+const LIVE_OPERATIONS_API_URL = 'https://dripengine-1ync.onrender.com/api/v1';
+const configuredOperationsApiUrl = import.meta.env.VITE_OPERATIONS_API_URL?.trim().replace(/\/+$/, '');
+const usesLocalOperationsApi = configuredOperationsApiUrl
+  && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i.test(configuredOperationsApiUrl);
+const operationsApiUrl = import.meta.env.PROD && (
+  !configuredOperationsApiUrl || usesLocalOperationsApi
+) ? LIVE_OPERATIONS_API_URL : configuredOperationsApiUrl;
 const STAFF_TOKEN_KEY = 'drip-operations-access-token';
 const STAFF_USER_KEY = 'drip-operations-user';
 

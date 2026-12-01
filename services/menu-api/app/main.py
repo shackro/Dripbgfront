@@ -37,7 +37,10 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Restaurant Menu API", version="1.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=list(settings.cors_origins),
+    allow_origins=list(dict.fromkeys((
+        *settings.cors_origins,
+        "https://dripburger.vercel.app",
+    ))),
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1):517\d{1,3}$",
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH", "OPTIONS"],

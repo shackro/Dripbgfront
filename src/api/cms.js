@@ -1,9 +1,28 @@
 import { categories as categoriesData, menuItems as itemsData } from '@/lib/mockData';
 import { fetchPublicPromotions } from '@/api/operations';
 
-const menuApiUrl = import.meta.env.VITE_MENU_API_URL?.trim();
-const strapiUrl = import.meta.env.VITE_STRAPI_URL?.trim().replace(/\/+$/, '');
-const restaurantId = import.meta.env.VITE_MENU_RESTAURANT_ID?.trim();
+const LIVE_STRAPI_URL = 'https://restaurant-menu-cms-s0ac.onrender.com';
+const LIVE_RESTAURANT_ID = '47da0aad-679c-48b4-91e7-ef38d92c8ad0';
+
+function isLocalUrl(value) {
+  try {
+    return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+}
+
+const configuredMenuApiUrl = import.meta.env.VITE_MENU_API_URL?.trim();
+const menuApiUrl = import.meta.env.PROD && (
+  !configuredMenuApiUrl || isLocalUrl(configuredMenuApiUrl)
+) ? '' : configuredMenuApiUrl;
+const configuredStrapiUrl = import.meta.env.VITE_STRAPI_URL?.trim().replace(/\/+$/, '');
+const strapiUrl = import.meta.env.PROD && (
+  !configuredStrapiUrl || isLocalUrl(configuredStrapiUrl)
+) ? LIVE_STRAPI_URL : configuredStrapiUrl;
+const restaurantId = import.meta.env.VITE_MENU_RESTAURANT_ID?.trim() || (
+  import.meta.env.PROD ? LIVE_RESTAURANT_ID : ''
+);
 
 function getStrapiConfig() {
   if (!strapiUrl && !restaurantId) return null;

@@ -10,6 +10,25 @@ from app.operations_store import initialize_database, save_promotion
 
 
 class ShowcaseEndpointTests(unittest.IsolatedAsyncioTestCase):
+    async def test_production_frontend_origin_is_allowed(self):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+        ) as client:
+            response = await client.options(
+                "/healthz",
+                headers={
+                    "Origin": "https://dripburger.vercel.app",
+                    "Access-Control-Request-Method": "GET",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.headers["access-control-allow-origin"],
+            "https://dripburger.vercel.app",
+        )
+
     async def test_showcase_route_returns_items_with_local_vite_cors(self):
         def responder(request):
             if request.url.path != "/api/menu-items":

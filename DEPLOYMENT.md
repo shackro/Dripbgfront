@@ -25,6 +25,12 @@ engine blueprint from `shackro/dripengine`. Use separate PostgreSQL databases
 for Strapi and the engine. A production CMS needs Cloudinary credentials
 because Render's local filesystem is ephemeral.
 
+The production frontend defaults to the live CMS and engine URLs when Vercel
+variables are unset or still point to localhost. A localhost menu-feed URL is
+ignored in production so the menu loads directly from the public Strapi API.
+The backend, menu API, and CMS CORS configuration explicitly permits
+`https://dripburger.vercel.app`; other origins still need exact allowlisting.
+
 Deploy in this order:
 
 1. **CMS:** set its PostgreSQL URL, CORS origins, and Cloudinary credentials.

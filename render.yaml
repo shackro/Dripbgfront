@@ -18,7 +18,7 @@ services:
       - key: MENU_RESTAURANT_ID
         sync: false
       - key: MENU_API_CORS_ORIGINS
-        sync: false
+        value: https://dripburger.vercel.app
       - key: STRAPI_TIMEOUT_SECONDS
         value: "12"
       - key: OPERATIONS_DB_PATH

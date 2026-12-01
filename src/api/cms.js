@@ -203,15 +203,28 @@ async function fetchStrapiCollection(collection, config, signal, populate) {
 }
 
 async function fetchStrapiMenu(config, signal) {
-  const [categories, items] = await Promise.all([
-    fetchStrapiCollection('categories', config, signal, []),
-    fetchStrapiCollection(
+  const categories = await fetchStrapiCollection('categories', config, signal, []);
+  let items;
+  try {
+    items = await fetchStrapiCollection(
       'menu-items',
       config,
       signal,
       ['category', 'image', 'gallery', 'inclusions', 'suggested_addons.image']
-    ),
-  ]);
+    );
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.includes('Invalid key gallery')) {
+      throw error;
+    }
+
+    items = await fetchStrapiCollection(
+      'menu-items',
+      config,
+      signal,
+      ['category', 'image', 'inclusions', 'suggested_addons.image']
+    );
+  }
+
   return {
     categories: categories.map(mapCategory),
     items: items.map((item) => mapMenuItem(item, config.baseUrl)),

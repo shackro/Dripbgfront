@@ -1,8 +1,8 @@
 import { categories as categoriesData, menuItems as itemsData } from '@/lib/mockData';
 import { fetchPublicPromotions } from '@/api/operations';
 
-const LIVE_STRAPI_URL = 'https://restaurant-menu-cms-s0ac.onrender.com';
-const LIVE_RESTAURANT_ID = '47da0aad-679c-48b4-91e7-ef38d92c8ad0';
+const LIVE_STRAPI_URL = 'https://dripbgcms.onrender.com';
+const LIVE_RESTAURANT_ID = '11111111-1111-4111-8111-111111111111';
 
 function isLocalUrl(value) {
   try {

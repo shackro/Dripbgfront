@@ -1,56 +1,72 @@
 # Production deployment
 
-## Vercel frontend
+## Architecture
 
-Import `shackro/Dripbgfront` as a Vercel project and set the project root to
-the repository root. Vercel uses `vercel.json`, `npm run build`, and `dist`.
-Set these variables for Production (and Preview only if using preview APIs):
+- **Frontend:** React/Vite on Vercel.
+- **API and admin:** the Express `restaurant-engine` on Render.
+- **Database and menu images:** PostgreSQL configured through the engine's
+  `DATABASE_URL`; image bytes are stored in PostgreSQL.
+- **Legacy Strapi:** migration source only. The live frontend and engine do not
+  depend on it for menu reads, checkout, staff, or operations.
+
+The engine resolves item prices, availability, add-ons, and restaurant
+ownership from PostgreSQL when creating orders. Do not configure frontend
+traffic to use the old FastAPI menu feed or Strapi.
+
+## Deploy the engine
+
+Create a Render Web Service from the engine repository and use the included
+`render.yaml` Blueprint. Configure a managed PostgreSQL database and set the
+Blueprint's private values in Render:
+
+- `DATABASE_URL`
+- `STAFF_RESTAURANT_ID` and `DEFAULT_BRANCH_ID` (UUIDs; the restaurant must
+  match `VITE_MENU_RESTAURANT_ID`)
+- `RESTAURANT_NAME` and `DEFAULT_BRANCH_NAME`
+- `STAFF_ADMIN_USERNAME` or `STAFF_ADMIN_EMAIL`, plus `STAFF_ADMIN_PASSWORD`
+- `CORS_ORIGINS` with the exact production Vercel origin
+- `STAFF_JWT_SECRET` (Render generates one; keep it stable)
+
+The pre-deploy step runs versioned SQL migrations and creates the configured
+restaurant/branch without inserting demo catalog or order data. After the
+first successful deployment, verify `https://<engine-host>/ready` and create
+the initial owner from the Render Shell using `pnpm bootstrap:manager`.
+
+On the first production start, the engine applies its migrations and imports
+the legacy catalog once (15 categories, 112 items, 3 showcase slides, and the
+verified image files). The importer records a completion marker in PostgreSQL;
+later starts use that marker and do not contact the old CMS. The same importer
+supports a read-only local preview with `pnpm db:import-cms --dry-run`.
+
+The engine needs no Strapi credentials or Cloudinary credentials during normal
+operation. Menu images uploaded through the admin are stored in PostgreSQL.
+
+## Deploy the frontend
+
+Import the frontend repository into Vercel with the Vite project root, build
+command `npm run build`, and output directory `dist`. Set these production
+build-time values:
 
 | Variable | Value |
 | --- | --- |
-| `VITE_MENU_API_URL` | `https://<menu-api-service>.onrender.com/api/v1/menu` |
-| `VITE_OPERATIONS_API_URL` | `https://<engine-service>.onrender.com/api/v1` |
-| `VITE_STRAPI_URL` | The public Strapi origin |
-| `VITE_MENU_RESTAURANT_ID` | The restaurant UUID used by the CMS and engine |
+| `VITE_OPERATIONS_API_URL` | `https://<engine-host>/api/v1` |
+| `VITE_MENU_RESTAURANT_ID` | The same UUID as engine `STAFF_RESTAURANT_ID` |
 
-These are public build-time endpoints/identifiers, not credentials. Never set
-database URLs, passwords, Strapi API tokens, Daraja secrets, or staff bootstrap
-passwords as `VITE_*` variables.
+The application has production URL fallbacks, but explicitly configuring the
+engine URL and restaurant UUID avoids accidental mismatches. These values are
+public; never put database URLs, staff passwords, JWT secrets, import tokens,
+or Daraja credentials in `VITE_*` variables.
 
-## Render services
+## Go-live checks
 
-The frontend repository contains a Render Blueprint at `render.yaml` for the
-FastAPI menu feed. Import the CMS blueprint from `shackro/dripbgcms` and the
-engine blueprint from `shackro/dripengine`. Use separate PostgreSQL databases
-for Strapi and the engine. A production CMS needs Cloudinary credentials
-because Render's local filesystem is ephemeral.
-
-The production frontend defaults to the live CMS and engine URLs when Vercel
-variables are unset or still point to localhost. A localhost menu-feed URL is
-ignored in production so the menu loads directly from the public Strapi API.
-The backend, menu API, and CMS CORS configuration explicitly permits
-`https://dripburger.vercel.app`; other origins still need exact allowlisting.
-
-Deploy in this order:
-
-1. **CMS:** set its PostgreSQL URL, CORS origins, and Cloudinary credentials.
-   Keep the generated Strapi signing secrets stable across deploys.
-2. **Menu API:** set the CMS origin, `MENU_RESTAURANT_ID`, and any private,
-   read-only Strapi token. Set `MENU_API_CORS_ORIGINS` to the exact Vercel
-   production origin.
-3. **Engine:** set its separate PostgreSQL URL, the same restaurant UUID, a
-   new default branch UUID, exact Vercel `CORS_ORIGINS`, and private
-   `STAFF_ADMIN_*` bootstrap values. Set `CMS_API_URL` to the CMS `/api` URL.
-   The Render pre-deploy command runs SQL migrations and creates the
-   restaurant/branch without inserting demo menu or order data. After the
-   first deploy, run `pnpm bootstrap:manager` once from the engine's Render
-   Shell. Keep `STAFF_JWT_SECRET` stable; rotating it invalidates sessions and
-   saved encrypted provider credentials.
-4. **Frontend:** set the Vercel variables above to the deployed service URLs
-   and redeploy so Vite embeds the production URLs.
-
-Before accepting orders, verify the engine `/ready`, menu API `/healthz`, CMS
-`/admin`, and frontend URL. Re-enter production Daraja credentials in the
-manager page; never copy sandbox credentials into a live deployment. Add the
-complete public callback route to Daraja:
-`https://<engine-service>.onrender.com/api/v1/payments/daraja/callback`.
+1. Confirm the engine `/ready` check succeeds and the Vercel origin is in
+   `CORS_ORIGINS`.
+2. Confirm `GET /api/v1/menu?restaurantId=<UUID>` returns the imported,
+   published catalog and that its images load from the engine `/media` route.
+3. Sign in at `/staff/login` with the owner account and check the admin
+   catalog, showcase, staff, and order screens.
+4. Place a test order and confirm the engine uses database prices and the
+   staff/kitchen screens receive it.
+5. Configure and test Daraja only when production credentials and the public
+   callback URL are ready:
+   `https://<engine-host>/api/v1/payments/daraja/callback`.

@@ -22,6 +22,7 @@ import StaffDashboard from './pages/StaffDashboard';
 import StaffLogin from './pages/StaffLogin';
 import KitchenDisplay from './pages/KitchenDisplay';
 import AdminDashboard from './pages/AdminDashboard';
+import MenuCatalogPanel from './pages/MenuCatalogPanel';
 import OrdersPage from './pages/OrdersPage';
 import ReceiptPage from './pages/ReceiptPage';
 
@@ -81,11 +82,12 @@ function AppRoutes() {
               <Route path="/orders" element={<OrdersPage />} />
               <Route path="/receipt/:orderId" element={<ReceiptPage />} />
               <Route path="/table/:tableId" element={<TablePage />} />
-              <Route path="/staff" element={<OperationsGuard roles={['manager', 'cashier', 'kitchen']} screen="staff"><StaffDashboard /></OperationsGuard>} />
+              <Route path="/staff" element={<OperationsGuard roles={['owner', 'manager', 'cashier', 'kitchen']} screen="staff"><StaffDashboard /></OperationsGuard>} />
               <Route path="/staff/login" element={<StaffLogin />} />
-              <Route path="/kitchen" element={<OperationsGuard roles={['manager', 'cashier', 'kitchen']} screen="kitchen"><KitchenDisplay /></OperationsGuard>} />
-              <Route path="/admin" element={<OperationsGuard roles={['manager']} screen="admin"><AdminDashboard /></OperationsGuard>} />
-              <Route path="/cms-settings" element={<OperationsGuard roles={['manager', 'admin']} screen="admin"><AdminDashboard cmsOnly /></OperationsGuard>} />
+              <Route path="/kitchen" element={<OperationsGuard roles={['owner', 'manager', 'cashier', 'kitchen']} screen="kitchen"><KitchenDisplay /></OperationsGuard>} />
+              <Route path="/admin" element={<OperationsGuard roles={['owner', 'manager']} screen="admin"><AdminDashboard /></OperationsGuard>} />
+              <Route path="/admin/catalog" element={<OperationsGuard roles={['owner', 'manager', 'admin']} screen="admin"><MenuCatalogPanel /></OperationsGuard>} />
+              <Route path="/cms-settings" element={<Navigate to="/admin/catalog" replace />} />
             </Routes>
           </main>
 

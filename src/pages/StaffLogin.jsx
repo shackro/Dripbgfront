@@ -18,10 +18,10 @@ export default function StaffLogin() {
     setError('');
     try {
       const user = await loginStaff(identifier, password);
-      const landingPath = user.role === 'manager'
+      const landingPath = user.role === 'owner' || user.role === 'manager'
         ? '/admin'
         : user.role === 'admin'
-          ? '/cms-settings'
+          ? '/admin/catalog'
           : user.workScreens?.includes('staff')
           ? '/staff'
           : user.workScreens?.includes('kitchen') ? '/kitchen' : '/staff/login';
@@ -95,16 +95,6 @@ export default function StaffLogin() {
             </button>
           </form>
 
-          <div className="mt-5 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-relaxed text-stone-600 dark:text-neutral-400">
-            Staff access is verified by the operations API. The session token stays in this browser session.
-          </div>
-
-          <Link
-            to="/staff"
-            className="mt-5 flex w-full items-center justify-center rounded-xl border border-stone-200 px-4 py-3 text-sm font-bold transition hover:border-amber-500 hover:text-amber-700 dark:border-neutral-700 dark:hover:text-amber-400"
-          >
-            Open staff dashboard
-          </Link>
         </div>
       </motion.section>
     </main>

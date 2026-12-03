@@ -1,13 +1,13 @@
 # Drip Burgers Menu - Setup Guide
 
-This guide covers local development, production builds, and the current demo limitations.
+This guide covers local development and production builds for the PostgreSQL-backed restaurant engine.
 
 ## Requirements
 
 - Node.js 18 or newer
 - npm (included with Node.js)
 - pnpm (for the Express + PostgreSQL restaurant engine)
-- Python 3.10 or newer (for the optional FastAPI menu feed)
+- PostgreSQL (local development database)
 
 Check your installed versions:
 
@@ -33,7 +33,7 @@ npm run dev
 Open the local URL printed by Vite, usually <http://localhost:5173/>.
 Stop the server with `Ctrl+C`.
 
-For connected menu data, checkout, and staff dashboards, configure the local CMS, menu feed, and Express engine below. The Express engine uses PostgreSQL for orders and staff operations; the frontend no longer uses the FastAPI service's legacy SQLite operations routes.
+The menu catalog, images, checkout, and staff operations are served by the Express engine and stored in PostgreSQL. Strapi and the optional FastAPI menu feed are not needed to run the frontend.
 
 To use the optional helper script on Linux or macOS:
 
@@ -43,13 +43,15 @@ To use the optional helper script on Linux or macOS:
 
 The helper starts Vite and runs `npm install` if `node_modules` is missing. It does not create an environment file.
 
-To start the complete local stack (Strapi, the FastAPI menu feed, the Express operations engine, and Vite) from this directory:
+To start the local PostgreSQL-backed engine and Vite:
 
 ```bash
 ./start-local.sh
 ```
 
-The script uses the existing local dependencies, creates `../restaurant-engine/.env` from its example if needed, waits for each service, and writes logs to a temporary directory. Press `Ctrl+C` to stop the services. Set up the engine's local PostgreSQL database and Strapi credentials before using checkout or manager operations.
+The script applies local-only PostgreSQL migrations/seed, starts the engine and Vite, waits for readiness, and writes logs to a temporary directory. Press `Ctrl+C` to stop the services. Configure `DATABASE_URL` and `STAFF_JWT_SECRET` in `../restaurant-engine/.env`, then bootstrap the first owner with `pnpm bootstrap:manager`.
+
+For phone testing, use the computer's LAN IP in `VITE_OPERATIONS_API_URL` and add the phone-facing Vite origin (for example `http://192.168.1.20:5173`) to engine `CORS_ORIGINS`.
 
 ## Available commands
 
@@ -85,93 +87,57 @@ Vite prints the local preview URL after the preview server starts.
 
 ## Data and integrations
 
-The brand content uses static data. The menu is read from Strapi through the FastAPI menu feed. Checkout, order status, staff authentication, payments, inventory editing, promotions, and staff accounts use the Express + PostgreSQL `restaurant-engine`:
+The brand content uses static data. Menu, images, checkout, order status, staff authentication, payments, inventory editing, promotions, and staff accounts use the Express + PostgreSQL `restaurant-engine`:
 
 - Orders are server-stored and shared with authenticated staff and kitchen dashboards.
-- Order prices and add-on eligibility are validated from the current CMS menu on the server.
-- Staff accounts are role-protected (manager, cashier, kitchen); managers can manage availability, promotions, and staff accounts.
+- Order prices and availability are validated from the PostgreSQL menu on the server.
+- Staff accounts are role-protected (owner, manager, menu admin, cashier, kitchen).
 - Orders, staff, promotions, and payment records are persisted in local PostgreSQL; the engine's setup guide documents database setup and migrations.
 - Customer receipt details are kept in that browser session. There is no customer account or guest order-lookup endpoint.
 - Checkout details are only saved to browser local storage if the customer opts in.
 - WhatsApp links open a prefilled message; the user must send it.
 - Payment records can be entered by authorized staff after receiving cash or verifying an M-Pesa receipt. Optional Daraja STK Push is supported when the engine has valid production credentials, a matching PayBill/Till type, and a public HTTPS callback URL.
 
-The Strapi CMS and Express engine are separate local repositories at `../restaurant-menu-cms` and `../restaurant-engine`. Strapi owns categories, menu items, and images; the engine owns orders and staff operations. The FastAPI service under `services/menu-api` provides the normalized public menu feed and still contains legacy SQLite operations routes that the frontend does not call.
+The Express + PostgreSQL engine is cloned separately to `../restaurant-engine`. The legacy Strapi CMS and FastAPI menu feed may remain available during migration, but the frontend no longer calls them.
 
-The `/admin` operations dashboard edits menu availability through the engine's server-side Strapi credentials, manages descriptive promotions and staff accounts in PostgreSQL, and displays the payment ledger. For full menu content editing (names, descriptions, categories, prices, and images), use the Strapi admin panel; its restaurant-scoped permissions remain authoritative.
+The `/admin` dashboard manages menu items, categories, images, availability, homepage showcase slides, promotions, staff, and payments through the engine. A menu admin role is limited to catalog editing.
 
 ### Homepage split showcase
 
-The homepage includes an auto-advancing split-screen feature carousel. Its
-published slides come from Strapi's **Homepage Showcase Slide** collection
-(`/admin` → Content Manager → Homepage Showcase Slide). Create and publish one
-entry per tab, set the restaurant ID to the same value as
-`MENU_RESTAURANT_ID`, and choose its media, tab label, headline, body, CTA,
-accent, order, and media alignment. Upload an image/video or provide a direct
-media URL. Entries without media are ignored. If no published slides are
-available, the homepage displays its built-in Drip Burgers slides.
+The homepage includes an auto-advancing split-screen feature carousel. Manage
+slides in the admin dashboard, where you can create, edit, publish, reorder,
+and delete content and store slide images in PostgreSQL.
 
 Each slide can set its own autoplay duration (3–30 seconds) and pause-on-hover
-behavior. Use `sort_order` to choose their sequence. Enable the
-`showcase-slide.find` permission for the Public role in Strapi's Users &
-Permissions settings so the menu feed can read published slides. The
-FastAPI menu feed exposes these records at `/api/v1/homepage-showcase`.
-For a local SQLite CMS, `cd ../restaurant-menu-cms && npm run seed:showcase`
-creates three editable starter slides without overwriting existing entries.
+behavior. Use `sort_order` to choose their sequence.
 
 The home page uses one flyer-style menu board with side-by-side Meals and
 Drinks sections and category filters. Add/quantity controls use the same
-published CMS records as checkout, which revalidates the current price with
-the Express engine. Selecting Combos & Deals shows compact platter cards with
-CMS descriptions and inclusions rather than hard-coded bundle contents.
+published PostgreSQL catalog as checkout. Selecting Combos & Deals shows
+compact platter cards with stored descriptions and inclusions.
 
 ### Keeping the menu current
 
-Manage the published menu in the Strapi admin panel. Create a category for each
+Manage the published menu in the `/admin` dashboard. Create a category for each
 section (for example Single Classic Burgers, Double Classic Burgers, Drip
 Crunch Chicken, Signature Burgers, Wings, Fries & Loaded Fries, Sides & Snacks,
 Combos & Deals, Waffles, Milkshakes, Mojitos, and Other Drinks), then create
 menu items linked to those categories. The home-page category links and the
-main menu are generated from the categories/items returned by the CMS, so new
+main menu are generated from the categories/items returned by the engine, so new
 sections such as drinks appear alongside food without a code change.
 
-For a fresh local CMS database, run `npm run seed:menu` from
-`../restaurant-menu-cms` to publish the development menu categories and
-products. The script is restricted to local SQLite, preserves existing
-content and price corrections, and aligns seeded records with the engine's
-local restaurant ID.
-
 The local menu includes KES prices for meals and drinks and is served
-dynamically from the published CMS catalog. Correct an item price in Strapi
-when needed; checkout revalidates the current published price with the engine.
-An item without a CMS price remains unavailable for checkout. The current CMS
-catalog stores one price per restaurant item, not separate branch prices.
+dynamically from the PostgreSQL catalog. Correct an item price in the admin
+dashboard; checkout revalidates the current price with the engine.
 
 Publish each category and menu item, set availability, and add descriptions,
-photos, dietary flags, and combo inclusions in Strapi. The home page's single
-Meals and Drinks menu board and category links use the same CMS records; prices
-and availability from the CMS remain authoritative at checkout.
+photos, dietary flags, and combo inclusions in the `/admin` dashboard. Images
+are stored as PostgreSQL `bytea` records and served with immutable cache headers.
 
-Managers who need full CMS editing need both an Engine manager account and a Strapi `Restaurant Manager` admin account with a matching Manager Assignment. Other staff roles are managed only in the Engine and do not receive CMS access automatically. See the [CMS onboarding instructions](../restaurant-menu-cms/README.md).
-
-### Run the local CMS
-
-In another terminal:
-
-```bash
-cd ../restaurant-menu-cms
-HOST=127.0.0.1 npm run develop
-```
-
-Strapi runs at <http://localhost:1337/admin>. It uses local SQLite unless configured otherwise. The engine needs a server-only Strapi API token with published read access to categories/menu items and permission to update menu-item availability. Never expose this token in a `VITE_*` variable.
-
-### Run the local live-menu stack
-
-The FastAPI menu feed is in `services/menu-api`. Follow its [README](./services/menu-api/README.md) for its local environment and start it on `127.0.0.1:8000`. It reads published menu data from the local Strapi instance at `127.0.0.1:1337`. Do not use its legacy SQLite `/ops` routes as the source of staff/order data.
-
-The canonical operations API is the local Express + PostgreSQL engine in `../restaurant-engine`. Follow its [README](../restaurant-engine/README.md) to create a local development database, apply its SQL migrations, configure `DEFAULT_BRANCH_ID` and a server-only Strapi token, bootstrap a manager, and run the service on `127.0.0.1:4000`. The CMS must use local SQLite or a dedicated development database, never production.
-
-If a root `.env` does not exist, copy `.env.example` to create it. If one already exists, preserve its settings and set `VITE_MENU_API_URL=http://127.0.0.1:8000/api/v1/menu` and `VITE_OPERATIONS_API_URL=http://127.0.0.1:4000/api/v1`; then restart Vite. When the menu feed or engine is unavailable, the frontend shows an API error rather than creating fake successful orders.
+The canonical operations API is the local Express + PostgreSQL engine in
+`../restaurant-engine`. Follow its [README](../restaurant-engine/README.md) to
+create a local development database, apply migrations, bootstrap an owner,
+and run the service on port 4000.
 
 ## Deployment
 
@@ -180,24 +146,19 @@ Vercel. Import the repository with its root directory as the Vercel project
 root. Use `npm run build` and `dist` (already set in `vercel.json`). Set these
 **build-time** environment variables in Vercel:
 
-- `VITE_MENU_API_URL` — the Render menu-feed URL ending in `/api/v1/menu`.
 - `VITE_OPERATIONS_API_URL` — the Render engine URL ending in `/api/v1`.
-- `VITE_STRAPI_URL` and `VITE_MENU_RESTAURANT_ID` — the public CMS URL and
-  restaurant ID used by the published catalog.
+- `VITE_MENU_RESTAURANT_ID` — the restaurant ID configured in the engine.
 
-The FastAPI menu feed, Express operations engine, and Strapi CMS have Render
-Blueprints in their respective repositories. Deploy the CMS first, then the
-menu API and engine, and deploy the frontend last. Set the exact Vercel
-production origin in the Render `CORS_ORIGINS` and `MENU_API_CORS_ORIGINS`
-values. Vercel previews need their exact origins added too if they must call
-these APIs.
+The Express engine has a Render Blueprint in its repository. Keep the legacy
+CMS available while importing and validating existing menu content. Set the
+exact Vercel production origin in engine `CORS_ORIGINS`.
 
-The engine and CMS require separate production PostgreSQL databases. Set
-database URLs and other secrets in Render's environment dashboard only; never
-put a database password, Strapi token, Daraja credential, or manager password
-in a `VITE_*` variable. Follow each service README for first-deploy schema,
-manager-account, CMS, and payment setup. Confirm `/ready` on the engine and
-`/healthz` on the menu API before routing customer traffic.
+Set the engine database URL and other secrets in Render's environment
+dashboard only; never put database passwords, source CMS import tokens, Daraja
+credentials, or staff passwords in a `VITE_*` variable. Review the engine
+catalog import dry-run before enabling its one-time production import. Confirm
+`/ready` on the engine and the public menu endpoint before routing customer
+traffic.
 
 The PWA is configured in `vite.config.js`; installability and service-worker behavior should be tested on localhost or an HTTPS deployment.
 

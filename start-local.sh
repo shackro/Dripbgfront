@@ -4,7 +4,6 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 CMS_DIR="$ROOT_DIR/../restaurant-menu-cms"
 ENGINE_DIR="$ROOT_DIR/../restaurant-engine"
-MENU_API_DIR="$ROOT_DIR/services/menu-api"
 LOG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/drip-local-stack.XXXXXX")"
 PIDS=()
 
@@ -22,13 +21,8 @@ cleanup() {
 trap cleanup INT TERM EXIT
 
 for required in \
-  "$CMS_DIR/.env" \
-  "$CMS_DIR/node_modules/.bin/strapi" \
-  "$MENU_API_DIR/.env" \
-  "$MENU_API_DIR/.venv/bin/uvicorn" \
   "$ENGINE_DIR/node_modules/.bin/tsx" \
-  "$ROOT_DIR/node_modules/.bin/vite" \
-  "$ROOT_DIR/.env.development.local"; do
+  "$ROOT_DIR/node_modules/.bin/vite"; do
   if [[ ! -e "$required" ]]; then
     printf 'Missing required local file or dependency: %s\n' "$required" >&2
     exit 1
@@ -37,7 +31,7 @@ done
 
 if [[ ! -f "$ENGINE_DIR/.env" ]]; then
   cp "$ENGINE_DIR/.env.example" "$ENGINE_DIR/.env"
-  printf 'Created %s from its example. Add your Supabase and Strapi values before using staff/order features.\n' "$ENGINE_DIR/.env"
+  printf 'Created %s from its example. Set local PostgreSQL and staff values before continuing.\n' "$ENGINE_DIR/.env"
 fi
 
 if ! command -v curl >/dev/null 2>&1; then
@@ -76,17 +70,19 @@ wait_for_service() {
   exit 1
 }
 
-start_service "strapi" "$CMS_DIR" env HOST=127.0.0.1 ./node_modules/.bin/strapi develop
-start_service "menu-api" "$MENU_API_DIR" "$MENU_API_DIR/.venv/bin/uvicorn" app.main:app --host 127.0.0.1 --port 8000
-start_service "engine" "$ENGINE_DIR" ./node_modules/.bin/tsx watch src/server.ts
-start_service "frontend" "$ROOT_DIR" ./node_modules/.bin/vite --host 127.0.0.1 --port 5173
+(
+  cd "$ENGINE_DIR"
+  corepack pnpm db:setup
+)
 
-wait_for_service "Strapi CMS" "http://127.0.0.1:1337/admin" "${PIDS[0]}"
-wait_for_service "Menu API" "http://127.0.0.1:8000/healthz" "${PIDS[1]}"
-wait_for_service "Operations engine" "http://127.0.0.1:4000/health" "${PIDS[2]}"
-wait_for_service "Frontend" "http://127.0.0.1:5173/" "${PIDS[3]}"
+start_service "engine" "$ENGINE_DIR" ./node_modules/.bin/tsx watch src/server.ts
+start_service "frontend" "$ROOT_DIR" env VITE_OPERATIONS_API_URL="${VITE_OPERATIONS_API_URL:-http://127.0.0.1:4000/api/v1}" VITE_MENU_RESTAURANT_ID="${VITE_MENU_RESTAURANT_ID:-11111111-1111-4111-8111-111111111111}" ./node_modules/.bin/vite --host "${FRONTEND_HOST:-0.0.0.0}" --port 5173
+
+wait_for_service "Operations engine" "http://127.0.0.1:4000/ready" "${PIDS[0]}"
+wait_for_service "Frontend" "http://127.0.0.1:5173/" "${PIDS[1]}"
 
 printf '\nOpen the frontend: http://127.0.0.1:5173\n'
+printf 'For phone testing, use this computer\\x27s LAN IP and allow it in engine CORS_ORIGINS.\n'
 printf 'Press Ctrl+C to stop all services.\n'
-printf 'Staff/order APIs need valid Supabase and Strapi settings in %s/.env.\n' "$ENGINE_DIR"
+printf 'Orders, menu, and staff data now use local PostgreSQL; no Strapi or menu-feed service is started.\n'
 wait

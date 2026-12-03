@@ -62,18 +62,18 @@ npm run preview  # Preview production build locally
 
 ## 💾 Development Mode
 
-The menu is read from Strapi through the FastAPI menu feed. Live checkout and staff operations use the Express + PostgreSQL `restaurant-engine`. Configure `VITE_MENU_API_URL` and `VITE_OPERATIONS_API_URL` using `.env.example`; order totals are validated by the server against current CMS prices.
+The menu, images, checkout, and staff operations use the Express + PostgreSQL `restaurant-engine`. Configure `VITE_OPERATIONS_API_URL` using `.env.example`; order totals are validated by the server against current PostgreSQL catalog prices.
 
 - 60+ menu items
 - 9 categories
 - 120+ images from Unsplash
 - Full brand/about data
 
-The Strapi menu CMS and Express + PostgreSQL engine are cloned separately to `../restaurant-menu-cms` and `../restaurant-engine`. The FastAPI service in `services/menu-api` provides the normalized public menu feed; the engine owns orders and staff operations. Customer receipt details in the browser remain session-scoped. See [SETUP.md](./SETUP.md) and the engine [README](../restaurant-engine/README.md) for local setup and menu management.
+The Express + PostgreSQL engine is cloned separately to `../restaurant-engine`. The legacy Strapi CMS and FastAPI service may remain online for the initial catalog migration, but the frontend no longer calls them. Customer receipt details in the browser remain session-scoped. See [SETUP.md](./SETUP.md) and the engine [README](../restaurant-engine/README.md) for local setup and menu management.
 
 ## 🚀 Deployment
 
-### Vercel (Pre-configured)
+### Vercel
 Push to GitHub and connect to Vercel. Config in `vercel.json`.
 
 ### Other Platforms
@@ -84,7 +84,7 @@ npm run build
 
 ## 📝 Environment Setup
 
-The app can display a bundled demo catalog, but placing a shared restaurant order requires the configured menu feed and Express engine. Staff sign-in requires a manager account bootstrapped in the local PostgreSQL database. There is no online payment or M-Pesa Daraja integration. See [SETUP.md](./SETUP.md) for setup and operational limitations.
+The app can display a bundled demo catalog, but placing a shared restaurant order requires the Express engine and its PostgreSQL catalog. Staff sign-in requires an owner account bootstrapped in PostgreSQL. Optional M-Pesa Daraja integration is configured in the admin dashboard. See [SETUP.md](./SETUP.md) for setup and operational limitations.
 
 ## 🔗 Project Structure
 

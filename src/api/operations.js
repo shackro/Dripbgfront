@@ -49,6 +49,7 @@ export async function operationsRequest(path, { method = 'GET', body, signal, id
     throw new Error('Could not connect to the operations service. Start the backend and check its configured URL.');
   }
 
+  if (response.status === 204) return null;
   const result = await response.json();
   if (!response.ok) {
     if (response.status === 401) clearStaffSession();
@@ -253,11 +254,87 @@ export const updateInventory = (itemId, changes) => operationsRequest(
   { method: 'PATCH', body: changes }
 );
 
+export const fetchAdminCatalog = (options = {}) => operationsRequest('/ops/catalog', options);
+export const createMenuCategory = (category) => operationsRequest('/ops/catalog/categories', {
+  method: 'POST',
+  body: category,
+});
+export const updateMenuCategory = (documentId, category) => operationsRequest(
+  `/ops/catalog/categories/${encodeURIComponent(documentId)}`,
+  { method: 'PATCH', body: category },
+);
+export const deleteMenuCategory = (documentId) => operationsRequest(
+  `/ops/catalog/categories/${encodeURIComponent(documentId)}`,
+  { method: 'DELETE' },
+);
+export const createMenuItem = (item) => operationsRequest('/ops/catalog/items', {
+  method: 'POST',
+  body: item,
+});
+export const updateMenuItem = (documentId, item) => operationsRequest(
+  `/ops/catalog/items/${encodeURIComponent(documentId)}`,
+  { method: 'PATCH', body: item },
+);
+export const deleteMenuItem = (documentId) => operationsRequest(
+  `/ops/catalog/items/${encodeURIComponent(documentId)}`,
+  { method: 'DELETE' },
+);
+
+export async function uploadMenuImage(file, alternativeText = '') {
+  if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('Choose a JPEG, PNG, or WebP image.');
+  }
+  if (file.size < 1 || file.size > 8 * 1024 * 1024) {
+    throw new Error('Image files must be no larger than 8 MiB.');
+  }
+  let response;
+  try {
+    response = await fetch(
+      `${requireOperationsApi()}/ops/catalog/media?alt=${encodeURIComponent(alternativeText)}`,
+      {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
+          'Content-Type': file.type,
+          'X-File-Name': encodeURIComponent(file.name),
+        },
+        body: file,
+      }
+    );
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    throw new Error('Could not upload the image to the restaurant database.');
+  }
+  let result;
+  try {
+    result = await response.json();
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    result = {};
+  }
+  if (!response.ok) {
+    if (response.status === 401) clearStaffSession();
+    throw new Error(typeof result.error === 'string' ? result.error : `Image upload failed (HTTP ${response.status}).`);
+  }
+  return result;
+}
+
 export const fetchAdminShowcase = (options = {}) => operationsRequest('/ops/content/showcase', options);
+
+export const createAdminShowcase = (slide) => operationsRequest('/ops/content/showcase', {
+  method: 'POST',
+  body: slide,
+});
 
 export const updateAdminShowcase = (documentId, slide) => operationsRequest(
   `/ops/content/showcase/${encodeURIComponent(documentId)}`,
   { method: 'PATCH', body: slide }
+);
+
+export const deleteAdminShowcase = (documentId) => operationsRequest(
+  `/ops/content/showcase/${encodeURIComponent(documentId)}`,
+  { method: 'DELETE' }
 );
 
 export const fetchAdminPromotions = (options = {}) => operationsRequest('/ops/promotions', options);
@@ -270,11 +347,6 @@ export const saveAdminPromotion = (promotion, id) => operationsRequest(
 export const fetchPaymentLedger = (options = {}) => operationsRequest('/ops/payments', options);
 export const fetchAdminDarajaSettings = (options = {}) => operationsRequest('/ops/payments/daraja', options);
 export const saveAdminDarajaSettings = (settings) => operationsRequest('/ops/payments/daraja', {
-  method: 'PUT',
-  body: settings,
-});
-export const fetchAdminCmsSettings = (options = {}) => operationsRequest('/ops/settings/cms', options);
-export const saveAdminCmsSettings = (settings) => operationsRequest('/ops/settings/cms', {
   method: 'PUT',
   body: settings,
 });

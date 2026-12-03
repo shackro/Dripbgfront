@@ -3,8 +3,8 @@ import { Link, Navigate } from 'react-router-dom';
 import { getCurrentStaff } from '@/api/operations';
 
 function landingPath(user) {
-  if (user.role === 'manager') return '/admin';
-  if (user.role === 'admin') return '/cms-settings';
+  if (user.role === 'owner' || user.role === 'manager') return '/admin';
+  if (user.role === 'admin') return '/admin/catalog';
   if (user.workScreens?.includes('staff')) return '/staff';
   if (user.workScreens?.includes('kitchen')) return '/kitchen';
   return '/staff/login';
@@ -46,7 +46,7 @@ export default function OperationsGuard({ roles, screen, children }) {
   }
   if (
     !roles.includes(user.role)
-    || (screen && user.role !== 'manager' && !user.workScreens?.includes(screen))
+    || (screen && !['owner', 'manager'].includes(user.role) && !user.workScreens?.includes(screen))
   ) {
     return <Navigate to={landingPath(user)} replace />;
   }

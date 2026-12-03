@@ -2,35 +2,38 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  BadgePercent, CircleDollarSign, ExternalLink, LayoutGrid, LogOut, Search, ShieldCheck, UserPlus, Users,
+  BadgePercent, CircleDollarSign, LayoutGrid, LogOut, Search, ShieldCheck, UserPlus, Users,
 } from 'lucide-react';
 import {
   clearStaffSession,
+  createAdminShowcase,
   createStaffAccount,
+  deleteAdminShowcase,
   fetchAdminDarajaSettings,
-  fetchAdminCmsSettings,
   fetchAdminPromotions,
   fetchAdminShowcase,
   fetchInventory,
   fetchPaymentLedger,
   fetchStaffAccounts,
+  getCurrentStaff,
   saveAdminDarajaSettings,
-  saveAdminCmsSettings,
   saveAdminPromotion,
   updateAdminShowcase,
   updateInventory,
   updateStaffAccess,
   updateStaffAccount,
+  uploadMenuImage,
 } from '@/api/operations';
+import MenuCatalogPanel from '@/pages/MenuCatalogPanel';
 import { useCurrency } from '@/context/CurrencyContext';
 
 const TABS = [
+  { id: 'catalog', label: 'Menu catalog', icon: LayoutGrid },
   { id: 'stock', label: 'Menu availability', icon: LayoutGrid },
   { id: 'showcase', label: 'Homepage showcase', icon: LayoutGrid },
   { id: 'promos', label: 'Promotions', icon: BadgePercent },
   { id: 'ledger', label: 'Payment records', icon: CircleDollarSign },
   { id: 'daraja', label: 'M-Pesa Daraja', icon: ShieldCheck },
-  { id: 'cms', label: 'CMS access', icon: ShieldCheck },
   { id: 'staff', label: 'Staff accounts', icon: Users },
 ];
 
@@ -44,38 +47,53 @@ const EMPTY_DARAJA = {
   environment: 'sandbox',
   callbackUrl: '',
 };
-const cmsAdminUrl = import.meta.env.VITE_STRAPI_URL?.trim().replace(/\/+$/, '');
-
+const NEW_SHOWCASE_SLIDE = {
+  documentId: 'draft-new-slide',
+  tabLabel: '',
+  badge: '',
+  headline: '',
+  highlightWord: '',
+  description: '',
+  priceOrTag: '',
+  ctaLabel: '',
+  buttonLink: '/menu',
+  scrollTargetId: '',
+  visualType: 'image',
+  accentColor: 'amber',
+  heightPreset: 'standard',
+  mediaId: null,
+  mediaUrl: '',
+  autoPlaySeconds: 7,
+  pauseOnHover: true,
+  isActive: true,
+  sortOrder: 0,
+  layout: 'media-left',
+  _isNew: true,
+};
 function defaultWorkScreensForRole(role) {
-  if (role === 'manager') return ['admin', 'staff', 'kitchen'];
+  if (role === 'owner' || role === 'manager') return ['admin', 'staff', 'kitchen'];
   if (role === 'admin') return ['admin'];
   return role === 'kitchen' ? ['kitchen'] : ['staff'];
 }
 
-export default function AdminDashboard({ cmsOnly = false }) {
+export default function AdminDashboard() {
   const navigate = useNavigate();
   const { format } = useCurrency();
-  const [activeTab, setActiveTab] = useState(cmsOnly ? 'cms' : 'stock');
+  const [activeTab, setActiveTab] = useState('catalog');
   const [inventory, setInventory] = useState([]);
   const [inventoryDrafts, setInventoryDrafts] = useState({});
   const [showcase, setShowcase] = useState([]);
   const [showcaseDrafts, setShowcaseDrafts] = useState({});
+  const [showcaseImageFiles, setShowcaseImageFiles] = useState({});
   const [promotions, setPromotions] = useState([]);
   const [ledger, setLedger] = useState([]);
   const [staff, setStaff] = useState([]);
+  const [currentStaff, setCurrentStaff] = useState(null);
   const [staffAccessDrafts, setStaffAccessDrafts] = useState({});
   const [searchQuery, setSearchQuery] = useState('');
   const [promotionForm, setPromotionForm] = useState(EMPTY_PROMOTION);
   const [darajaSettings, setDarajaSettings] = useState({ configured: false });
   const [darajaForm, setDarajaForm] = useState(EMPTY_DARAJA);
-  const [cmsSettings, setCmsSettings] = useState({
-    configured: false,
-    tokenConfigured: false,
-    apiBaseUrl: '',
-    source: 'none',
-  });
-  const [cmsConnectionVerified, setCmsConnectionVerified] = useState(false);
-  const [cmsForm, setCmsForm] = useState({ apiBaseUrl: '', apiToken: '' });
   const [staffForm, setStaffForm] = useState({
     email: '',
     displayName: '',
@@ -89,13 +107,14 @@ export default function AdminDashboard({ cmsOnly = false }) {
 
   const refresh = useCallback(async (signal) => {
     try {
-      const [nextInventory, nextShowcase, nextPromotions, nextLedger, nextStaff, nextDaraja] = await Promise.all([
+      const [nextInventory, nextShowcase, nextPromotions, nextLedger, nextStaff, nextDaraja, nextCurrentStaff] = await Promise.all([
         fetchInventory({ signal }),
         fetchAdminShowcase({ signal }),
         fetchAdminPromotions({ signal }),
         fetchPaymentLedger({ signal }),
         fetchStaffAccounts({ signal }),
         fetchAdminDarajaSettings({ signal }),
+        getCurrentStaff({ signal }),
       ]);
       setInventory(nextInventory);
       setInventoryDrafts((current) => Object.fromEntries(nextInventory.map((item) => [item.id, current[item.id] ?? {
@@ -110,6 +129,7 @@ export default function AdminDashboard({ cmsOnly = false }) {
       setPromotions(nextPromotions);
       setLedger(nextLedger);
       setStaff(nextStaff);
+      setCurrentStaff(nextCurrentStaff);
       setStaffAccessDrafts((current) => Object.fromEntries(nextStaff.map((member) => [member.id, current[member.id] ?? {
         role: member.role,
         workScreens: member.workScreens,
@@ -129,7 +149,6 @@ export default function AdminDashboard({ cmsOnly = false }) {
   }, []);
 
   useEffect(() => {
-    if (cmsOnly) return undefined;
     const controller = new AbortController();
     refresh(controller.signal);
     const pollId = window.setInterval(() => refresh(controller.signal), 30000);
@@ -137,23 +156,7 @@ export default function AdminDashboard({ cmsOnly = false }) {
       controller.abort();
       window.clearInterval(pollId);
     };
-  }, [refresh, cmsOnly]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchAdminCmsSettings({ signal: controller.signal })
-      .then((settings) => {
-        setCmsSettings(settings);
-        setCmsForm((current) => ({
-          ...current,
-          apiBaseUrl: current.apiBaseUrl || settings.apiBaseUrl,
-        }));
-      })
-      .catch((requestError) => {
-        if (requestError.name !== 'AbortError') setError(requestError.message);
-      });
-    return () => controller.abort();
-  }, []);
+  }, [refresh]);
 
   const filteredInventory = useMemo(() => inventory.filter((item) => (
     item.name.toLowerCase().includes(searchQuery.trim().toLowerCase())
@@ -212,9 +215,33 @@ export default function AdminDashboard({ cmsOnly = false }) {
   const saveShowcaseSlide = async (slide) => {
     setBusyId(`showcase-${slide.documentId}`);
     try {
-      const updated = await updateAdminShowcase(slide.documentId, showcaseDrafts[slide.documentId]);
-      setShowcase((current) => current.map((entry) => entry.documentId === updated.documentId ? updated : entry));
-      setShowcaseDrafts((current) => ({ ...current, [updated.documentId]: updated }));
+      const draft = showcaseDrafts[slide.documentId];
+      const file = showcaseImageFiles[slide.documentId];
+      const uploaded = file ? await uploadMenuImage(file, draft.headline || draft.tabLabel) : null;
+      const payload = {
+        ...draft,
+        mediaId: uploaded?.id ?? draft.mediaId ?? null,
+        mediaUrl: uploaded ? '' : draft.mediaUrl,
+      };
+      delete payload.documentId;
+      delete payload._isNew;
+      const updated = slide._isNew
+        ? await createAdminShowcase(payload)
+        : await updateAdminShowcase(slide.documentId, payload);
+      setShowcase((current) => slide._isNew
+        ? [...current, updated]
+        : current.map((entry) => entry.documentId === updated.documentId ? updated : entry));
+      setShowcaseDrafts((current) => {
+        const next = { ...current };
+        delete next[slide.documentId];
+        next[updated.documentId] = updated;
+        return next;
+      });
+      setShowcaseImageFiles((current) => {
+        const next = { ...current };
+        delete next[slide.documentId];
+        return next;
+      });
       setNotice(`Homepage slide “${updated.tabLabel}” was saved and published.`);
       setError('');
     } catch (requestError) {
@@ -222,6 +249,36 @@ export default function AdminDashboard({ cmsOnly = false }) {
     } finally {
       setBusyId('');
     }
+  };
+
+  const removeShowcaseSlide = async (slide) => {
+    if (slide._isNew) {
+      setShowcaseDrafts((current) => {
+        const next = { ...current };
+        delete next[slide.documentId];
+        return next;
+      });
+      return;
+    }
+    if (!window.confirm(`Delete homepage slide "${slide.tabLabel}"?`)) return;
+    setBusyId(`showcase-${slide.documentId}`);
+    try {
+      await deleteAdminShowcase(slide.documentId);
+      setShowcase((current) => current.filter((entry) => entry.documentId !== slide.documentId));
+      setNotice(`Homepage slide “${slide.tabLabel}” was deleted.`);
+      setError('');
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const addShowcaseSlide = () => {
+    setShowcaseDrafts((current) => ({
+      ...current,
+      [NEW_SHOWCASE_SLIDE.documentId]: { ...NEW_SHOWCASE_SLIDE },
+    }));
   };
 
   const setShowcaseField = (slide, field, value) => {
@@ -306,27 +363,6 @@ export default function AdminDashboard({ cmsOnly = false }) {
     }
   };
 
-  const saveCmsSettings = async (event) => {
-    event.preventDefault();
-    setBusyId('cms-form');
-    try {
-      const settings = await saveAdminCmsSettings({
-        apiBaseUrl: cmsForm.apiBaseUrl.trim(),
-        apiToken: cmsForm.apiToken.trim() || undefined,
-      });
-      setCmsSettings(settings);
-      setCmsForm((current) => ({ ...current, apiBaseUrl: settings.apiBaseUrl, apiToken: '' }));
-      setCmsConnectionVerified(true);
-      setNotice('CMS connection verified and settings saved. The API token is encrypted and will not be shown again.');
-      setError('');
-    } catch (requestError) {
-      setCmsConnectionVerified(false);
-      setError(requestError.message);
-    } finally {
-      setBusyId('');
-    }
-  };
-
   const toggleStaffActive = async (member) => {
     setBusyId(member.id);
     try {
@@ -343,7 +379,7 @@ export default function AdminDashboard({ cmsOnly = false }) {
 
   const saveStaffAccess = async (member) => {
     const draft = staffAccessDrafts[member.id] ?? member;
-    const access = draft.role === 'manager' ? { role: 'manager' } : draft;
+    const access = ['owner', 'manager'].includes(draft.role) ? { role: draft.role } : draft;
     setBusyId(`access-${member.id}`);
     try {
       const updated = await updateStaffAccess(member.id, access);
@@ -376,19 +412,14 @@ export default function AdminDashboard({ cmsOnly = false }) {
             </span>
             <div>
               <h1 className="text-lg font-black uppercase tracking-tight">
-                {cmsOnly ? 'Strapi CMS access' : 'Manager control tower'}
+                Manager control tower
               </h1>
               <p className="mt-1 text-xs text-zinc-400">
-                {cmsOnly ? 'Manage the encrypted Strapi connection for this restaurant.' : 'Connected to Drip Burgers operations data'}
+                Connected to Drip Burgers operations data
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {cmsAdminUrl && (
-              <a href={`${cmsAdminUrl}/admin`} className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 px-3 py-2 text-xs font-bold hover:border-pink-400">
-                <ExternalLink className="h-4 w-4" /> Menu content
-              </a>
-            )}
             <button type="button" onClick={logout} className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 px-3 py-2 text-xs font-bold hover:border-pink-400">
               <LogOut className="h-4 w-4" /> Sign out
             </button>
@@ -398,7 +429,6 @@ export default function AdminDashboard({ cmsOnly = false }) {
         {error && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</p>}
         {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{notice}</p>}
 
-        {!cmsOnly && (
           <nav role="tablist" aria-label="Manager dashboard sections" className="flex w-full flex-wrap gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-2">
             {TABS.map(({ id, label, icon: Icon }) => (
               <button
@@ -417,18 +447,18 @@ export default function AdminDashboard({ cmsOnly = false }) {
               </button>
             ))}
           </nav>
-        )}
 
         <motion.section
           key={activeTab}
           id="admin-tab-panel"
           role="tabpanel"
-          aria-labelledby={cmsOnly ? undefined : `admin-tab-${activeTab}`}
-          aria-label={cmsOnly ? 'Strapi CMS settings' : undefined}
+          aria-labelledby={`admin-tab-${activeTab}`}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 md:p-6"
         >
+          {activeTab === 'catalog' && <MenuCatalogPanel />}
+
           {activeTab === 'stock' && (
             <section className="space-y-5">
               <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
@@ -502,11 +532,16 @@ export default function AdminDashboard({ cmsOnly = false }) {
 
           {activeTab === 'showcase' && (
             <section className="space-y-5">
-              <div>
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
                 <h2 className="text-sm font-black uppercase tracking-widest text-zinc-200">Homepage showcase</h2>
                 <p className="mt-1 text-xs text-zinc-500">Edit copy, media and timing. Saving publishes the slide to the customer homepage.</p>
+                </div>
+                <button type="button" onClick={addShowcaseSlide} className="rounded-lg border border-zinc-700 px-3 py-2 text-xs font-black uppercase text-pink-200 hover:border-pink-400">
+                  Add slide
+                </button>
               </div>
-              {showcase.map((slide) => {
+              {[...showcase, ...Object.values(showcaseDrafts).filter((slide) => slide._isNew)].map((slide) => {
                 const draft = showcaseDrafts[slide.documentId] ?? slide;
                 const field = (name, label, options = {}) => (
                   <label className={`block space-y-1 text-[10px] font-bold uppercase tracking-wide text-zinc-500 ${options.className ?? ''}`}>
@@ -558,7 +593,7 @@ export default function AdminDashboard({ cmsOnly = false }) {
                       {field('ctaLabel', 'Button label')}
                       {field('buttonLink', 'Button link')}
                       {field('scrollTargetId', 'Scroll target ID')}
-                      {field('mediaUrl', 'Media URL', { className: 'sm:col-span-2' })}
+                      {draft.visualType === 'video' && field('mediaUrl', 'Video URL', { className: 'sm:col-span-2' })}
                       {field('autoPlaySeconds', 'Auto-advance seconds', { type: 'number', min: 3, max: 30 })}
                       {field('sortOrder', 'Display order', { type: 'number', min: 0 })}
                       {selectField('visualType', 'Visual type', ['image', 'video'])}
@@ -580,13 +615,35 @@ export default function AdminDashboard({ cmsOnly = false }) {
                         />
                       </label>
                     </div>
-                    <button type="button" disabled={busyId === `showcase-${slide.documentId}`} onClick={() => saveShowcaseSlide(slide)} className="rounded-lg bg-pink-500 px-4 py-2.5 text-xs font-black uppercase text-white disabled:opacity-50">
-                      {busyId === `showcase-${slide.documentId}` ? 'Publishing…' : 'Save and publish slide'}
-                    </button>
+                    {draft.visualType === 'image' && (
+                      <label className="block space-y-1 text-[10px] font-bold uppercase tracking-wide text-zinc-500">
+                        <span>Upload slide image (JPEG, PNG, WebP; max 8 MiB)</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={(event) => setShowcaseImageFiles((current) => ({
+                            ...current,
+                            [slide.documentId]: event.target.files?.[0] ?? null,
+                          }))}
+                          className="block w-full text-sm text-zinc-300 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-800 file:px-3 file:py-2 file:text-xs file:font-bold file:text-white"
+                        />
+                        {draft.mediaUrl && !showcaseImageFiles[slide.documentId] && (
+                          <img src={draft.mediaUrl} alt="" className="mt-2 h-28 w-48 rounded-lg border border-zinc-800 object-cover" />
+                        )}
+                      </label>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={busyId === `showcase-${slide.documentId}`} onClick={() => saveShowcaseSlide(slide)} className="rounded-lg bg-pink-500 px-4 py-2.5 text-xs font-black uppercase text-white disabled:opacity-50">
+                        {busyId === `showcase-${slide.documentId}` ? 'Publishing…' : slide._isNew ? 'Create slide' : 'Save and publish slide'}
+                      </button>
+                      <button type="button" disabled={busyId === `showcase-${slide.documentId}`} onClick={() => removeShowcaseSlide(slide)} className="rounded-lg border border-rose-500/40 px-4 py-2.5 text-xs font-black uppercase text-rose-200 disabled:opacity-50">
+                        {slide._isNew ? 'Discard' : 'Delete slide'}
+                      </button>
+                    </div>
                   </article>
                 );
               })}
-              {showcase.length === 0 && <p className="rounded-xl border border-dashed border-zinc-700 py-8 text-center text-sm text-zinc-500">No published showcase slides were found for this restaurant.</p>}
+              {showcase.length === 0 && !Object.values(showcaseDrafts).some((slide) => slide._isNew) && <p className="rounded-xl border border-dashed border-zinc-700 py-8 text-center text-sm text-zinc-500">No homepage slides were found for this restaurant.</p>}
             </section>
           )}
 
@@ -728,68 +785,6 @@ export default function AdminDashboard({ cmsOnly = false }) {
             </section>
           )}
 
-          {activeTab === 'cms' && (
-            <section className="space-y-5">
-              <div>
-                <h2 className="text-sm font-black uppercase tracking-widest text-zinc-200">Strapi CMS access</h2>
-                <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-                  Manage the server-side CMS connection used for menu inventory and homepage content. Managers and CMS admins can change these settings.
-                </p>
-              </div>
-              <div className={`rounded-xl border p-3 text-xs ${cmsConnectionVerified ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-amber-500/30 bg-amber-500/10 text-amber-200'}`}>
-                {cmsConnectionVerified
-                  ? 'CMS connection verified for menu reads. The token is stored securely and is not displayed.'
-                  : cmsSettings.configured && cmsSettings.tokenConfigured
-                    ? `CMS settings are present (${cmsSettings.source}), but the connection is unverified. Verify and save to test the token.`
-                    : 'CMS API URL or API token is not configured.'}
-              </div>
-              <form onSubmit={saveCmsSettings} className="grid gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-4">
-                <label className="space-y-1 text-xs font-semibold">
-                  <span>Strapi REST API base URL</span>
-                  <input
-                    required
-                    type="url"
-                    maxLength={512}
-                    value={cmsForm.apiBaseUrl}
-                    onChange={(event) => {
-                      setCmsConnectionVerified(false);
-                      setCmsForm({ ...cmsForm, apiBaseUrl: event.target.value });
-                    }}
-                    placeholder="https://your-cms.example/api"
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm"
-                  />
-                  <span className="block font-normal text-zinc-500">Use an HTTPS URL ending in /api. Localhost is allowed for development.</span>
-                </label>
-                <label className="space-y-1 text-xs font-semibold">
-                  <span>Strapi API token</span>
-                  <input
-                    required={!cmsSettings.tokenConfigured}
-                    autoComplete="new-password"
-                    type="password"
-                    maxLength={2048}
-                    value={cmsForm.apiToken}
-                    onChange={(event) => {
-                      setCmsConnectionVerified(false);
-                      setCmsForm({ ...cmsForm, apiToken: event.target.value });
-                    }}
-                    placeholder={cmsSettings.tokenConfigured ? 'Configured securely; enter a new token to rotate it' : 'Paste the Strapi API token'}
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm"
-                  />
-                  <span className="block font-normal text-zinc-500">Create a token in Strapi Admin under Settings → API Tokens. Use custom scope with find and update on Menu Item and Homepage Showcase Slide. The token is encrypted by the backend and never sent back to this page.</span>
-                </label>
-                <p className="text-[11px] leading-relaxed text-zinc-500">
-                  Create a separate token for each Strapi instance. Encryption uses the backend STAFF_JWT_SECRET; rotating that server secret requires entering the token again. Saving credentials does not grant extra permissions inside Strapi.
-                </p>
-                <p className="text-[11px] leading-relaxed text-zinc-500">
-                  Saving first verifies the token can read Menu Items. Rejected credentials are not stored.
-                </p>
-                <button type="submit" disabled={busyId === 'cms-form'} className="rounded-lg bg-pink-500 px-4 py-2.5 text-xs font-black uppercase text-white disabled:opacity-50">
-                  {busyId === 'cms-form' ? 'Verifying and saving…' : 'Verify & save CMS settings'}
-                </button>
-              </form>
-            </section>
-          )}
-
           {activeTab === 'staff' && (
             <section className="space-y-5">
               <div>
@@ -827,7 +822,8 @@ export default function AdminDashboard({ cmsOnly = false }) {
                         >
                           <option value="cashier">Cashier</option>
                           <option value="kitchen">Kitchen</option>
-                          <option value="admin">CMS admin</option>
+                          <option value="admin">Menu admin</option>
+                          {currentStaff?.role === 'owner' && <option value="owner">Owner</option>}
                           <option value="manager">Manager</option>
                         </select>
                       </label>
@@ -835,13 +831,13 @@ export default function AdminDashboard({ cmsOnly = false }) {
                         <legend className="mb-2 text-[10px] font-bold uppercase tracking-wide text-zinc-500">Work screens</legend>
                         {((staffAccessDrafts[member.id] ?? member).role === 'admin' ? ['admin'] : ['staff', 'kitchen']).map((screen) => {
                           const draft = staffAccessDrafts[member.id] ?? member;
-                          const checked = draft.role === 'manager' || draft.workScreens?.includes(screen);
+                          const checked = ['owner', 'manager'].includes(draft.role) || draft.workScreens?.includes(screen);
                           return (
                             <label key={screen} className="flex items-center gap-2 text-xs capitalize text-zinc-300">
                               <input
                                 type="checkbox"
                                 checked={Boolean(checked)}
-                                disabled={draft.role === 'manager' || draft.role === 'admin' || (checked && (draft.workScreens ?? []).length === 1)}
+                                disabled={['owner', 'manager'].includes(draft.role) || draft.role === 'admin' || (checked && (draft.workScreens ?? []).length === 1)}
                                 onChange={(event) => {
                                   const screens = draft.workScreens ?? [];
                                   const workScreens = event.target.checked
@@ -853,7 +849,7 @@ export default function AdminDashboard({ cmsOnly = false }) {
                                   }));
                                 }}
                               />
-                              {screen === 'admin' ? 'CMS settings' : screen === 'staff' ? 'Staff / orders' : 'Kitchen'}
+                              {screen === 'admin' ? 'Admin control room' : screen === 'staff' ? 'Staff / orders' : 'Kitchen'}
                             </label>
                           );
                         })}
@@ -882,7 +878,8 @@ export default function AdminDashboard({ cmsOnly = false }) {
                     workScreens: defaultWorkScreensForRole(role),
                   });
                 }} className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm">
-                  <option value="cashier">Cashier</option><option value="kitchen">Kitchen</option><option value="admin">CMS admin</option><option value="manager">Manager</option>
+                  <option value="cashier">Cashier</option><option value="kitchen">Kitchen</option><option value="admin">Menu admin</option><option value="manager">Manager</option>
+                  {currentStaff?.role === 'owner' && <option value="owner">Owner</option>}
                 </select>
                 <fieldset className="rounded-lg border border-zinc-800 p-3 md:col-span-2">
                   <legend className="px-1 text-[10px] font-bold uppercase tracking-wide text-zinc-500">Assigned work screens</legend>
@@ -891,8 +888,8 @@ export default function AdminDashboard({ cmsOnly = false }) {
                       <label key={screen} className="flex items-center gap-2 text-xs capitalize text-zinc-300">
                         <input
                           type="checkbox"
-                          checked={staffForm.role === 'manager' || staffForm.workScreens.includes(screen)}
-                          disabled={staffForm.role === 'manager' || staffForm.role === 'admin' || (staffForm.workScreens.includes(screen) && staffForm.workScreens.length === 1)}
+                          checked={['owner', 'manager'].includes(staffForm.role) || staffForm.workScreens.includes(screen)}
+                          disabled={['owner', 'manager'].includes(staffForm.role) || staffForm.role === 'admin' || (staffForm.workScreens.includes(screen) && staffForm.workScreens.length === 1)}
                           onChange={(event) => {
                             const workScreens = event.target.checked
                               ? [...new Set([...staffForm.workScreens, screen])]
@@ -900,11 +897,11 @@ export default function AdminDashboard({ cmsOnly = false }) {
                             setStaffForm({ ...staffForm, workScreens });
                           }}
                         />
-                        {screen === 'admin' ? 'CMS settings' : screen === 'staff' ? 'Staff / orders' : 'Kitchen'}
+                        {screen === 'admin' ? 'Admin control room' : screen === 'staff' ? 'Staff / orders' : 'Kitchen'}
                       </label>
                     ))}
-                    {staffForm.role === 'manager' && <p className="text-xs text-zinc-500">Managers always receive full control-room, staff and kitchen access.</p>}
-                    {staffForm.role === 'admin' && <p className="text-xs text-zinc-500">CMS admins can update Strapi connection settings only.</p>}
+                    {['owner', 'manager'].includes(staffForm.role) && <p className="text-xs text-zinc-500">Owners and managers receive control-room, staff, and kitchen access.</p>}
+                    {staffForm.role === 'admin' && <p className="text-xs text-zinc-500">Menu admins can edit catalog content, categories, and images only.</p>}
                   </div>
                 </fieldset>
                 <input required type="password" minLength={12} maxLength={256} autoComplete="new-password" value={staffForm.password} onChange={(event) => setStaffForm({ ...staffForm, password: event.target.value })} placeholder="Temporary password (12+ characters)" className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm" />
